@@ -72,6 +72,10 @@ jobs:
             throw "Compiled Serial-Studio executable not found under build/**/Release/"
           }
           Copy-Item $exe.FullName -Destination dist\
+          # Copy all third-party DLLs built alongside the executable (e.g., mimalloc.dll)
+          Get-ChildItem -Path build -Recurse -Filter "*.dll" |
+            Where-Object { $_.FullName -match "\\Release\\" } |
+            ForEach-Object { Copy-Item $_.FullName -Destination dist\ -Force }
           $deployedExe = Join-Path "dist" $exe.Name
           $qmlDir = Join-Path $PWD "app\qml"
           if (Test-Path $qmlDir) {
@@ -79,7 +83,7 @@ jobs:
           } else {
             windeployqt --release $deployedExe
           }
-
+          
       - name: Upload Windows portable artifact
         uses: actions/upload-artifact@v4
         with:
