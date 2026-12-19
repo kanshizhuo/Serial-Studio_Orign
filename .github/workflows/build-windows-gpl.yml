@@ -36,6 +36,9 @@ jobs:
           aqtsource: "git+https://github.com/miurahr/aqtinstall.git"
           modules: >-
             qtgraphs
+            qtquick3d
+            qtshadertools
+            qtimageformats
             qtserialport
             qtconnectivity
             qtwebsockets
