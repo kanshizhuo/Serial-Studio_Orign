@@ -1,0 +1,76 @@
+name: Build Serial Studio Windows (GPLv3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_webengine:
+        description: "Include QtWebEngine (slower install, larger zip)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Qt 6.11.2 (MSVC 2022 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.11.2"
+          host: "windows"
+          target: "desktop"
+          arch: "win64_msvc2022_64"
+          modules: >-
+            qtgraphs
+            qtserialport
+            qtconnectivity
+            qtwebsockets
+            qt5compat
+            ${{ inputs.with_webengine && 'qtwebengine qtpositioning qtwebchannel' || '' }}
+
+      - name: Configure with CMake
+        shell: pwsh
+        run: |
+          $webengine = if ("${{ inputs.with_webengine }}" -eq "true") { "ON" } else { "OFF" }
+          cmake -B build `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DPRODUCTION_OPTIMIZATION=ON `
+            -DWITH_WEBENGINE=$webengine
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Package portable directory with windeployqt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $exe = Get-ChildItem -Path build -Recurse -Filter "Serial-Studio*.exe" |
+            Where-Object { $_.FullName -match "\\Release\\" } |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "Compiled Serial-Studio executable not found under build/**/Release/"
+          }
+          Copy-Item $exe.FullName -Destination dist\
+          $deployedExe = Join-Path "dist" $exe.Name
+          $qmlDir = Join-Path $PWD "app\qml"
+          if (Test-Path $qmlDir) {
+            windeployqt --release --qmldir $qmlDir $deployedExe
+          } else {
+            windeployqt --release $deployedExe
+          }
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Serial-Studio-GPLv3-Windows-x64
+          path: dist/
+          retention-days: 30
