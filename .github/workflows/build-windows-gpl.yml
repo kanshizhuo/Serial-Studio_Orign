@@ -43,16 +43,18 @@ jobs:
             qtconnectivity
             qtwebsockets
             qt5compat
-            ${{ inputs.with_webengine && 'qtwebengine qtpositioning qtwebchannel' || '' }}
+            qtwebengine
+            qtpositioning
+            qtwebchannel
+            qtpdf
 
       - name: Configure with CMake
         shell: pwsh
         run: |
-          $webengine = if ("${{ inputs.with_webengine }}" -eq "true") { "ON" } else { "OFF" }
           cmake -B build `
             -DCMAKE_BUILD_TYPE=Release `
             -DPRODUCTION_OPTIMIZATION=ON `
-            -DWITH_WEBENGINE=$webengine
+            -DWITH_WEBENGINE=ON
 
       - name: Build Release
         shell: pwsh
